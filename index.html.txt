@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Avishkar-2K26 | Science Exhibition Selfie Booth</title>
+  <!-- Tailwind CSS for responsive layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Zero-dependency futuristic font stack */
+    :root {
+      --bg-deep: #060b19;
+      --bg-panel: #0d162d;
+      --cyan-neon: #00f2ff;
+      --blue-electric: #3b82f6;
+      --amber-neon: #ffb703;
+      --slate-line: rgba(0, 242, 255, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    /* Subtle sci-fi grid background */
+    .lab-bg {
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 50% 10%, rgba(0, 242, 255, 0.12), transparent 45%),
+        radial-gradient(circle at 85% 90%, rgba(255, 183, 3, 0.08), transparent 40%),
+        linear-gradient(rgba(0, 242, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 242, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+    }
+
+    /* Glowing sci-fi typography */
+    .sci-fi-title {
+      font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+      letter-spacing: 0.14em;
+      text-shadow: 0 0 12px rgba(0, 242, 255, 0.75), 0 0 24px rgba(59, 130, 246, 0.45);
+    }
+
+    /* Viewfinder container preserving a balanced portrait ratio */
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      aspect-ratio: 3 / 4;
+      max-height: 70vh;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #030712;
+      box-shadow:
+        0 0 0 1px rgba(0, 242, 255, 0.35),
+        0 20px 45px rgba(0, 0, 0, 0.65),
+        0 0 30px rgba(0, 242, 255, 0.12);
+    }
+
+    /* Live video element */
+    #videoElement {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.25s ease;
+    }
+
+    .mirrored {
+      transform: scaleX(-1);
+    }
+
+    /* SVG frame overlay sits strictly above video without intercepting clicks */
+    #frameOverlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Preview image shown after capture */
+    #capturedPreview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 20;
+      display: none;
+    }
+
+    /* Shutter flash effect */
+    #flashOverlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .flash-active {
+      animation: cameraFlash 0.35s ease-out;
+    }
+
+    @keyframes cameraFlash {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+
+    /* Countdown pulse animation */
+    #countdownOverlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      background: rgba(6, 11, 25, 0.35);
+      pointer-events: none;
+    }
+
+    .countdown-number {
+      font-size: 6.5rem;
+      font-weight: 900;
+      color: var(--cyan-neon);
+      text-shadow: 0 0 28px rgba(0, 242, 255, 0.9), 0 0 12px rgba(255, 183, 3, 0.7);
+      animation: popScale 0.85s ease-out infinite;
+    }
+
+    @keyframes popScale {
+      0% { transform: scale(0.6); opacity: 0.2; }
+      40% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 0.85; }
+    }
+
+    /* Tactile shutter button */
+    .shutter-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 9999px;
+      padding: 5px;
+      background: linear-gradient(135deg, var(--cyan-neon), var(--blue-electric), var(--amber-neon));
+      box-shadow: 0 0 24px rgba(0, 242, 255, 0.45), 0 8px 18px rgba(0, 0, 0, 0.5);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .shutter-btn:active {
+      transform: scale(0.92);
+      box-shadow: 0 0 12px rgba(0, 242, 255, 0.65);
+    }
+
+    .shutter-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background: #f8fafc;
+      border: 3px solid var(--bg-deep);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Subtle glass control pills */
+    .glass-btn {
+      background: rgba(13, 22, 45, 0.82);
+      border: 1px solid rgba(0, 242, 255, 0.28);
+      backdrop-filter: blur(8px);
+      transition: background 0.18s ease, transform 0.14s ease, border-color 0.18s ease;
+    }
+
+    .glass-btn:active {
+      transform: scale(0.95);
+    }
+
+    .glass-btn.active {
+      border-color: var(--amber-neon);
+      color: var(--amber-neon);
+      box-shadow: 0 0 12px rgba(255, 183, 3, 0.25);
+    }
+
+    /* Orbit animation for subtle SVG atom */
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spin-atom {
+      transform-origin: center;
+      animation: slowSpin 14s linear infinite;
+    }
+  </style>
+</head>
+<body class="lab-bg flex flex-col items-center justify-between min-h-screen px-3 py-3 sm:py-5">
+
+  <!-- Shutter Flash Layer -->
+  <div id="flashOverlay"></div>
+
+  <!-- Header -->
+  <header class="w-full max-w-md flex items-center justify-between px-1 mb-2">
+    <div class="flex items-center gap-2">
+      <!-- Inline SVG mini atom logo -->
+      <svg class="w-7 h-7 text-cyan-400" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5">
+        <ellipse cx="24" cy="24" rx="18" ry="7" transform="rotate(30 24 24)" />
+        <ellipse cx="24" cy="24" rx="18" ry="7" transform="rotate(-30 24 24)" stroke="#ffb703" />
+        <ellipse cx="24" cy="24" rx="18" ry="7" transform="rotate(90 24 24)" />
+        <circle cx="24" cy="24" r="3.5" fill="#00f2ff" stroke="none" />
+      </svg>
+      <div>
+        <h1 class="sci-fi-title text-base sm:text-lg font-extrabold text-cyan-300 leading-tight">AVISHKAR-2K26</h1>
+        <p class="text-[11px] text-slate-400 tracking-wider uppercase leading-none">Selfie Photo Booth</p>
+      </div>
+    </div>
+
+    <!-- Status Pill -->
+    <div id="statusBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-cyan-950/70 border border-cyan-400/30 text-cyan-300 flex items-center gap-1.5">
+      <span id="statusDot" class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+      <span id="statusText">LIVE</span>
+    </div>
+  </header>
+
+  <!-- Main Camera / Preview Stage -->
+  <main class="w-full flex-1 flex flex-col items-center justify-center my-1">
+    <div class="camera-stage" id="cameraStage">
+      <!-- Live Camera Feed -->
+      <video id="videoElement" class="mirrored" autoplay playsinline muted></video>
+
+      <!-- Live Decorative SVG Frame Overlay (Also drawn to canvas on capture) -->
+      <svg id="frameOverlay" viewBox="0 0 1080 1440" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="neonGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#00f2ff" />
+            <stop offset="50%" stop-color="#3b82f6" />
+            <stop offset="100%" stop-color="#ffb703" />
+          </linearGradient>
+          <linearGradient id="bannerDark" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#060b19" stop-opacity="0.92" />
+            <stop offset="75%" stop-color="#0a1633" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#060b19" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="bottomDark" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#060b19" stop-opacity="0.95" />
+            <stop offset="72%" stop-color="#0a1633" stop-opacity="0.76" />
+            <stop offset="100%" stop-color="#060b19" stop-opacity="0" />
+          </linearGradient>
+          <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="8" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          </filter>
+        </defs>
+
+        <!-- Outer sleek neon border -->
+        <rect x="24" y="24" width="1032" height="1392" rx="44" fill="none" stroke="url(#neonGrad)" stroke-width="7" opacity="0.88" />
+        <rect x="38" y="38" width="1004" height="1364" rx="34" fill="none" stroke="#00f2ff" stroke-width="2" stroke-dasharray="18 14" opacity="0.45" />
+
+        <!-- Top Banner Backdrop -->
+        <path d="M 24 68 Q 24 24 68 24 L 1012 24 Q 1056 24 1056 68 L 1056 235 L 24 235 Z" fill="url(#bannerDark)" />
+        <!-- Top Circuit Lines -->
+        <path d="M 55 162 L 195 162 L 220 137 L 310 137" fill="none" stroke="#00f2ff" stroke-width="4" opacity="0.65" />
+        <circle cx="315" cy="137" r="6" fill="#ffb703" />
+        <path d="M 1025 162 L 885 162 L 860 137 L 770 137" fill="none" stroke="#00f2ff" stroke-width="4" opacity="0.65" />
+        <circle cx="765" cy="137" r="6" fill="#ffb703" />
+
+        <!-- Left Atom Accent -->
+        <g transform="translate(115, 96)">
+          <g class="spin-atom" stroke="#00f2ff" stroke-width="3" fill="none" opacity="0.85">
+            <ellipse cx="0" cy="0" rx="34" ry="13" transform="rotate(30)" />
+            <ellipse cx="0" cy="0" rx="34" ry="13" transform="rotate(-30)" stroke="#ffb703" />
+            <ellipse cx="0" cy="0" rx="34" ry="13" transform="rotate(90)" />
+          </g>
+          <circle cx="0" cy="0" r="6" fill="#00f2ff" />
+        </g>
+
+        <!-- Right Robotics Chip Accent -->
+        <g transform="translate(965, 96)" stroke="#ffb703" stroke-width="3.5" fill="none" opacity="0.9">
+          <rect x="-22" y="-22" width="44" height="44" rx="8" fill="#0d162d" />
+          <rect x="-10" y="-10" width="20" height="20" rx="3" stroke="#00f2ff" />
+          <line x1="-12" y1="-22" x2="-12" y2="-32" />
+          <line x1="0" y1="-22" x2="0" y2="-32" />
+          <line x1="12" y1="-22" x2="12" y2="-32" />
+          <line x1="-12" y1="22" x2="-12" y2="32" />
+          <line x1="0" y1="22" x2="0" y2="32" />
+          <line x1="12" y1="22" x2="12" y2="32" />
+          <line x1="-22" y1="-10" x2="-32" y2="-10" />
+          <line x1="-22" y1="10" x2="-32" y2="10" />
+          <line x1="22" y1="-10" x2="32" y2="-10" />
+          <line x1="22" y1="10" x2="32" y2="10" />
+        </g>
+
+        <!-- Top Main Title -->
+        <text x="540" y="106" text-anchor="middle" font-family="'Trebuchet MS', 'Segoe UI', sans-serif" font-weight="900" font-size="76" letter-spacing="8" fill="#ffffff" filter="url(#glow)">AVISHKAR-2K26</text>
+        <text x="540" y="148" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-weight="700" font-size="25" letter-spacing="7" fill="#00f2ff">INNOVATE • DISCOVER • INSPIRE</text>
+
+        <!-- Mid-side subtle edge ticks -->
+        <rect x="20" y="560" width="12" height="120" rx="6" fill="#00f2ff" opacity="0.7" />
+        <rect x="1048" y="560" width="12" height="120" rx="6" fill="#ffb703" opacity="0.7" />
+
+        <!-- Bottom Banner Backdrop -->
+        <path d="M 24 1210 L 1056 1210 L 1056 1372 Q 1056 1416 1012 1416 L 68 1416 Q 24 1416 24 1372 Z" fill="url(#bottomDark)" />
+
+        <!-- Bottom Corner Sci-Fi Brackets -->
+        <path d="M 55 1295 L 55 1385 L 155 1385" fill="none" stroke="#ffb703" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 1025 1295 L 1025 1385 L 925 1385" fill="none" stroke="#00f2ff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+
+        <!-- Sparkles -->
+        <path d="M 135 1255 L 141 1272 L 158 1278 L 141 1284 L 135 1301 L 129 1284 L 112 1278 L 129 1272 Z" fill="#ffb703" />
+        <path d="M 945 1255 L 951 1272 L 968 1278 L 951 1284 L 945 1301 L 939 1284 L 922 1278 L 939 1272 Z" fill="#00f2ff" />
+
+        <!-- Bottom Badge Divider -->
+        <line x1="250" y1="1272" x2="830" y2="1272" stroke="url(#neonGrad)" stroke-width="3" opacity="0.85" />
+
+        <!-- Bottom Subtitle Text -->
+        <text x="540" y="1328" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-weight="800" font-size="38" letter-spacing="3" fill="#ffffff">Science, Robotics &amp; AI Exhibition</text>
+        <text x="540" y="1372" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-weight="600" font-size="23" letter-spacing="5" fill="#ffb703">#AVISHKAR2K26  •  OFFICIAL BOOTH</text>
+      </svg>
+
+      <!-- Countdown Overlay -->
+      <div id="countdownOverlay">
+        <span id="countdownText" class="countdown-number">3</span>
+      </div>
+
+      <!-- Captured Photo Preview Image -->
+      <img id="capturedPreview" alt="Your Avishkar-2K26 Selfie Preview" />
+
+      <!-- Camera Fallback / Permission Error Message -->
+      <div id="errorFallback" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-6 text-center bg-slate-950/95">
+        <div class="w-16 h-16 mb-4 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            <line x1="3" y1="3" x2="21" y2="21" stroke-linecap="round" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-white mb-2" id="errorTitle">Camera Access Required</h2>
+        <p class="text-sm text-slate-300 mb-5 leading-relaxed" id="errorMessage">
+          Please allow camera permissions in your browser to take your Avishkar-2K26 selfie. Make sure this page is opened over <strong>HTTPS</strong> (or localhost).
+        </p>
+        <button id="retryCameraBtn" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition">
+          Retry Camera
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Live Camera Controls -->
+  <footer id="liveControls" class="w-full max-w-md flex items-center justify-around py-3 px-2">
+    <!-- Timer Toggle Button -->
+    <button id="timerToggleBtn" type="button" class="glass-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center text-slate-200 text-xs font-semibold gap-0.5" aria-label="Toggle 3 second timer">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="13" r="8" />
+        <path stroke-linecap="round" d="M12 9v4l2.5 1.5M9 2h6" />
+      </svg>
+      <span id="timerLabel">OFF</span>
+    </button>
+
+    <!-- Shutter Capture Button -->
+    <button id="captureBtn" type="button" class="shutter-btn" aria-label="Take Selfie">
+      <span class="shutter-inner">
+        <svg class="w-7 h-7 text-slate-900" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <circle cx="12" cy="13" r="3.5" />
+        </svg>
+      </span>
+    </button>
+
+    <!-- Switch Camera Button -->
+    <button id="switchCameraBtn" type="button" class="glass-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center text-slate-200 text-xs font-semibold gap-0.5" aria-label="Switch front and rear camera">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.64 15.64A8 8 0 0019.07 10M18.36 8.36A8 8 0 004.93 14" />
+      </svg>
+      <span>FLIP</span>
+    </button>
+  </footer>
+
+  <!-- Post-Capture Preview Controls -->
+  <footer id="previewControls" class="hidden w-full max-w-md items-center justify-center gap-4 py-3 px-2">
+    <button id="retakeBtn" type="button" class="glass-btn flex-1 py-3.5 px-4 rounded-2xl font-bold text-slate-100 text-sm flex items-center justify-center gap-2">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.64 15.64A8 8 0 0019.07 10M18.36 8.36A8 8 0 004.93 14" />
+      </svg>
+      Retake
+    </button>
+
+    <button id="downloadBtn" type="button" class="flex-1 py-3.5 px-4 rounded-2xl font-extrabold text-slate-950 text-sm flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 shadow-lg shadow-cyan-500/25 active:scale-95 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+      </svg>
+      Download Selfie
+    </button>
+  </footer>
+
+  <!-- Hidden High-Resolution Export Canvas (1080 x 1440 portrait) -->
+  <canvas id="captureCanvas" width="1080" height="1440" class="hidden"></canvas>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // DOM References
+      const video = document.getElementById('videoElement');
+      const canvas = document.getElementById('captureCanvas');
+      const ctx = canvas.getContext('2d');
+      const frameSvg = document.getElementById('frameOverlay');
+      const capturedPreview = document.getElementById('capturedPreview');
+      const flashOverlay = document.getElementById('flashOverlay');
+      const countdownOverlay = document.getElementById('countdownOverlay');
+      const countdownText = document.getElementById('countdownText');
+
+      const errorFallback = document.getElementById('errorFallback');
+      const errorTitle = document.getElementById('errorTitle');
+      const errorMessage = document.getElementById('errorMessage');
+      const retryCameraBtn = document.getElementById('retryCameraBtn');
+
+      const liveControls = document.getElementById('liveControls');
+      const previewControls = document.getElementById('previewControls');
+      const captureBtn = document.getElementById('captureBtn');
+      const switchCameraBtn = document.getElementById('switchCameraBtn');
+      const timerToggleBtn = document.getElementById('timerToggleBtn');
+      const timerLabel = document.getElementById('timerLabel');
+      const retakeBtn = document.getElementById('retakeBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      const statusText = document.getElementById('statusText');
+      const statusDot = document.getElementById('statusDot');
+
+      // Application State
+      let currentStream = null;
+      let facingMode = 'user'; // Start with front-facing camera
+      let useTimer = false;
+      let isCapturing = false;
+      let capturedDataUrl = '';
+
+      /**
+       * Show a user-friendly fallback error inside the camera viewfinder.
+       */
+      function showError(title, message) {
+        errorTitle.textContent = title;
+        errorMessage.innerHTML = message;
+        errorFallback.classList.remove('hidden');
+        statusText.textContent = 'OFFLINE';
+        statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+
+      /**
+       * Hide error overlay when camera starts successfully.
+       */
+      function hideError() {
+        errorFallback.classList.add('hidden');
+        statusText.textContent = 'LIVE';
+        statusDot.className = 'w-2 h-2 rounded-full bg-cyan-400 animate-pulse';
+      }
+
+      /**
+       * Stop any currently active camera tracks before switching.
+       */
+      function stopCurrentStream() {
+        if (currentStream) {
+          currentStream.getTracks().forEach(track => track.stop());
+          currentStream = null;
+        }
+      }
+
+      /**
+       * Request access to the user's camera via getUserMedia.
+       */
+      async function startCamera() {
+        stopCurrentStream();
+        hideError();
+
+        // Check HTTPS / secure context requirement
+        const isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (!window.isSecureContext && !isLocalhost) {
+          showError(
+            'HTTPS Required',
+            'Mobile browsers require a secure <strong>HTTPS</strong> connection to access your camera. Please open this page via an HTTPS link.'
+          );
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError(
+            'Camera Not Supported',
+            'Your browser does not support live camera capture. Please try Chrome, Safari, or Edge on your smartphone.'
+          );
+          return;
+        }
+
+        try {
+          const constraints = {
+            audio: false,
+            video: {
+              facingMode: { ideal: facingMode },
+              width: { ideal: 1080 },
+              height: { ideal: 1440 }
+            }
+          };
+
+          currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+          video.srcObject = currentStream;
+
+          // Mirror preview only for front-facing camera
+          if (facingMode === 'user') {
+            video.classList.add('mirrored');
+          } else {
+            video.classList.remove('mirrored');
+          }
+
+          await video.play();
+        } catch (err) {
+          console.error('Camera Error:', err);
+          if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            showError(
+              'Permission Denied',
+              'Camera access was blocked. Please tap the lock/camera icon in your browser address bar, allow camera access, and tap <strong>Retry Camera</strong>.'
+            );
+          } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+            showError(
+              'No Camera Found',
+              'We could not detect a camera on this device.'
+            );
+          } else {
+            showError(
+              'Camera Unavailable',
+              'Could not start the camera. Close other apps using the camera and tap <strong>Retry Camera</strong>.'
+            );
+          }
+        }
+      }
+
+      /**
+       * Switch between front ('user') and rear ('environment') cameras.
+       */
+      function switchCamera() {
+        facingMode = facingMode === 'user' ? 'environment' : 'user';
+        startCamera();
+      }
+
+      /**
+       * Toggle optional 3-2-1 countdown timer.
+       */
+      function toggleTimer() {
+        useTimer = !useTimer;
+        timerLabel.textContent = useTimer ? '3s' : 'OFF';
+        timerToggleBtn.classList.toggle('active', useTimer);
+      }
+
+      /**
+       * Run a brief visual camera flash animation.
+       */
+      function triggerFlash() {
+        flashOverlay.classList.remove('flash-active');
+        void flashOverlay.offsetWidth; // Force reflow to replay animation
+        flashOverlay.classList.add('flash-active');
+      }
+
+      /**
+       * Composite the live video frame + SVG frame overlay onto the 1080x1440 canvas.
+       */
+      async function captureSelfie() {
+        if (isCapturing || !currentStream || video.readyState < 2) return;
+        isCapturing = true;
+
+        try {
+          // Optional 3-2-1 countdown
+          if (useTimer) {
+            countdownOverlay.style.display = 'flex';
+            for (let i = 3; i >= 1; i--) {
+              countdownText.textContent = i;
+              await new Promise(resolve => setTimeout(resolve, 850));
+            }
+            countdownOverlay.style.display = 'none';
+          }
+
+          triggerFlash();
+
+          const targetW = 1080;
+          const targetH = 1440;
+          canvas.width = targetW;
+          canvas.height = targetH;
+
+          // Clear canvas
+          ctx.fillStyle = '#060b19';
+          ctx.fillRect(0, 0, targetW, targetH);
+
+          // Object-cover crop calculation so the video matches the 3:4 frame cleanly
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const videoAspect = vw / vh;
+          const targetAspect = targetW / targetH;
+
+          let drawW, drawH, offsetX, offsetY;
+          if (videoAspect > targetAspect) {
+            drawH = vh;
+            drawW = vh * targetAspect;
+            offsetX = (vw - drawW) / 2;
+            offsetY = 0;
+          } else {
+            drawW = vw;
+            drawH = vw / targetAspect;
+            offsetX = 0;
+            offsetY = (vh - drawH) / 2;
+          }
+
+          // Draw video frame (mirrored if front camera)
+          ctx.save();
+          if (facingMode === 'user') {
+            ctx.translate(targetW, 0);
+            ctx.scale(-1, 1);
+          }
+          ctx.drawImage(video, offsetX, offsetY, drawW, drawH, 0, 0, targetW, targetH);
+          ctx.restore();
+
+          // Render inline SVG frame overlay onto canvas
+          const svgClone = frameSvg.cloneNode(true);
+          svgClone.setAttribute('width', targetW);
+          svgClone.setAttribute('height', targetH);
+          const svgData = new XMLSerializer().serializeToString(svgClone);
+          const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+          const svgUrl = URL.createObjectURL(svgBlob);
+
+          await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+              URL.revokeObjectURL(svgUrl);
+              resolve();
+            };
+            img.onerror = err => {
+              URL.revokeObjectURL(svgUrl);
+              reject(err);
+            };
+            img.src = svgUrl;
+          });
+
+          // Show preview image
+          capturedDataUrl = canvas.toDataURL('image/png', 1.0);
+          capturedPreview.src = capturedDataUrl;
+          capturedPreview.style.display = 'block';
+
+          // Switch footer controls to Retake / Download
+          liveControls.classList.add('hidden');
+          previewControls.classList.remove('hidden');
+          previewControls.classList.add('flex');
+          statusText.textContent = 'PREVIEW';
+          statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        } catch (err) {
+          console.error('Capture failed:', err);
+        } finally {
+          isCapturing = false;
+        }
+      }
+
+      /**
+       * Return to live camera view for a retake.
+       */
+      function retakeSelfie() {
+        capturedPreview.style.display = 'none';
+        capturedPreview.src = '';
+        capturedDataUrl = '';
+        previewControls.classList.add('hidden');
+        previewControls.classList.remove('flex');
+        liveControls.classList.remove('hidden');
+        statusText.textContent = 'LIVE';
+        statusDot.className = 'w-2 h-2 rounded-full bg-cyan-400 animate-pulse';
+      }
+
+      /**
+       * Trigger a clean PNG download named 'Avishkar-2K26-Selfie.png'.
+       */
+      function downloadSelfie() {
+        if (!capturedDataUrl) return;
+        const link = document.createElement('a');
+        link.href = capturedDataUrl;
+        link.download = 'Avishkar-2K26-Selfie.png';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+
+      // Event Listeners
+      captureBtn.addEventListener('click', captureSelfie);
+      switchCameraBtn.addEventListener('click', switchCamera);
+      timerToggleBtn.addEventListener('click', toggleTimer);
+      retakeBtn.addEventListener('click', retakeSelfie);
+      downloadBtn.addEventListener('click', downloadSelfie);
+      retryCameraBtn.addEventListener('click', startCamera);
+
+      // Initialize camera automatically on load
+      window.addEventListener('load', startCamera);
+      window.addEventListener('beforeunload', stopCurrentStream);
+    })();
+  </script>
+</body>
+</html>
